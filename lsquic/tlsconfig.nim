@@ -6,11 +6,40 @@ import boringssl
 import results
 import ./[errors, certificateverifier, lsquic_ffi]
 
+const
+  # IANA "TLS Supported Groups" identifiers.
+  GroupX25519* = 29'u16
+  GroupX25519MLKEM768* = 0x11ec'u16
+
 type TLSConfig* = ref object
   certVerifier*: Opt[CertificateVerifier]
   certificate*: seq[byte]
   key*: seq[byte]
   alpnWire*: string
+  groups*: seq[uint16]
+    ## TLS key-exchange groups to offer and accept, most preferred first, as
+    ## IANA "TLS Supported Groups" identifiers. Empty keeps BoringSSL's
+    ## default list, which prefers X25519MLKEM768 and also accepts X25519.
+
+proc setGroups*(sslCtx: ptr SSL_CTX, groups: openArray[uint16]): bool =
+  ## Restricts the key-exchange groups of `sslCtx` to `groups`. An empty list
+  ## leaves the context as it is. Returns false if BoringSSL refuses the list.
+  groups.len == 0 or
+    SSL_CTX_set1_group_ids(sslCtx, unsafeAddr groups[0], csize_t(groups.len)) == 1
+
+proc validateGroups(groups: openArray[uint16]) {.raises: [QuicConfigError].} =
+  ## BoringSSL is the authority on which groups it supports, so ask it, on a
+  ## context that is thrown away, instead of keeping a list of our own.
+  if groups.len == 0:
+    return
+  let probe = SSL_CTX_new(TLS_server_method())
+  if probe.isNil:
+    raise newException(QuicConfigError, "could not validate TLS key exchange groups")
+  let accepted = probe.setGroups(groups)
+  SSL_CTX_free(probe)
+  if not accepted:
+    ERR_clear_error()
+    raise newException(QuicConfigError, "unsupported TLS key exchange group")
 
 proc new*(
     T: typedesc[TLSConfig],
@@ -18,6 +47,7 @@ proc new*(
     key: seq[byte] = @[],
     alpn: seq[string] = @[],
     certVerifier: Opt[CertificateVerifier] = Opt.none(CertificateVerifier),
+    groups: seq[uint16] = @[],
 ): T =
   # In a config, certificate and keys are optional, but if using them, both must
   # be specified at the same time
@@ -44,8 +74,14 @@ proc new*(
   if alpnWire.len > high(uint16).int:
     raise newException(QuicConfigError, "ALPN protocol list is too long")
 
+  validateGroups(groups)
+
   TLSConfig(
-    alpnWire: alpnWire, certVerifier: certVerifier, certificate: certificate, key: key
+    alpnWire: alpnWire,
+    certVerifier: certVerifier,
+    certificate: certificate,
+    key: key,
+    groups: groups,
   )
 
 proc new*(

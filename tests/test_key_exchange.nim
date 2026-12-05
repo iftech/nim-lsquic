@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+# Copyright (c) Status Research & Development GmbH
+
+{.used.}
+
+import chronos, chronos/unittest2/asynctests, results
+import lsquic
+import ./helpers/[address, certificate, clientserver, trackers]
+
+initializeLsquic(true, true)
+
+const dialTimeout = 5.seconds
+
+proc tlsConfig(groups: seq[uint16]): TLSConfig {.raises: [QuicConfigError].} =
+  TLSConfig.new(
+    testCertificate(),
+    testPrivateKey(),
+    makeAlpn(),
+    Opt.some(defaultCertificateVerifier()),
+    groups,
+  )
+
+proc connects(
+    clientGroups: seq[uint16], serverGroups: seq[uint16]
+): Future[bool] {.async.} =
+  ## Whether a client and a server restricted to these key-exchange groups
+  ## complete a handshake. An empty list is BoringSSL's default.
+  let client = QuicClient.new(tlsConfig(clientGroups))
+  let server = QuicServer.new(tlsConfig(serverGroups))
+  let listener = server.listen(AutoAddressIP4)
+  defer:
+    await allFutures(client.stop(), listener.stop())
+
+  let accepting = listener.accept()
+  try:
+    let outgoing = await client.dial(listener.localAddress()).wait(dialTimeout)
+    let incoming = await accepting.wait(dialTimeout)
+    outgoing.close()
+    incoming.close()
+    true
+  except DialError:
+    await accepting.cancelAndWait()
+    false
+
+suite "key exchange groups":
+  teardown:
+    checkTrackers()
+
+  asyncTest "two default peers connect":
+    check await connects(@[], @[])
+
+  asyncTest "two hybrid-only peers connect":
+    check await connects(@[GroupX25519MLKEM768], @[GroupX25519MLKEM768])
+
+  asyncTest "two classical-only peers connect":
+    check await connects(@[GroupX25519], @[GroupX25519])
+
+  asyncTest "a default client connects to a hybrid-only server":
+    check await connects(@[], @[GroupX25519MLKEM768])
+
+  asyncTest "a hybrid-only client connects to a default server":
+    check await connects(@[GroupX25519MLKEM768], @[])
+
+  asyncTest "a hybrid-only server refuses a classical-only client":
+    check not await connects(@[GroupX25519], @[GroupX25519MLKEM768])
+
+  asyncTest "a hybrid-only client refuses a classical-only server":
+    check not await connects(@[GroupX25519MLKEM768], @[GroupX25519])

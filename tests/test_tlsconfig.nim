@@ -138,3 +138,15 @@ suite "tls config":
 
     check invalidPem.toX509().isErr()
     check invalidPem.toPKey().isErr()
+
+  test "groups default to empty":
+    check TLSConfig.new().groups.len == 0
+
+  test "supported groups are kept in order":
+    let cfg = TLSConfig.new(groups = @[GroupX25519MLKEM768, GroupX25519])
+
+    check cfg.groups == @[GroupX25519MLKEM768, GroupX25519]
+
+  test "an unknown group is rejected":
+    expect QuicConfigError:
+      discard TLSConfig.new(groups = @[0xffff'u16])
