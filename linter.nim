@@ -10,8 +10,10 @@ const fileHeader = """# SPDX-License-Identifier: Apache-2.0 OR MIT
 
 runLint:
   sources = ["."]
-  ignoredPatterns =
-    ["**/nimbledeps/**/*", "**/nimcache*/**", "./build/**/*", "./nim_runtime/**/*"]
+  ignoredPatterns = [
+    "**/nimbledeps/**/*", "**/nimcache*/**", "./build/**/*", "./nim_runtime/**/*",
+    "lsquic/lsquic_ffi.nim",
+  ]
 
   step "License headers":
     ignoredPatterns = ["prelude.nim", "**/lsquic_ffi.nim"]
