@@ -120,6 +120,12 @@ proc packetIn*(
   local.toSAddr(localAddress, localAddrLen)
   remote.toSAddr(remoteAddress, remoteAddrLen)
 
+  # Packet callbacks can close streams; defer engine processing until they return.
+  let wasProcessing = ctx.processing
+  ctx.processing = true
+  defer:
+    ctx.processing = wasProcessing
+
   let status = lsquic_engine_packet_in(
     ctx.engine,
     cast[ptr uint8](addr data[0]),
