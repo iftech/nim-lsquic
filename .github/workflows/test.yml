@@ -103,9 +103,9 @@ jobs:
           "C:\Program Files\NASM" | Out-File -FilePath $Env:GITHUB_PATH -Encoding utf8 -Append
 
       - name: Setup Nim
-        uses: "./.github/actions/install_nim"
+        uses: iftech/action-install-nim@v0.2
         with:
-          os: ${{ matrix.platform.os }}
+          os: ${{ runner.os }}
           cpu: ${{ matrix.platform.cpu }}
           shell: ${{ matrix.shell }}
           nim_ref: ${{ matrix.nim.ref }}
