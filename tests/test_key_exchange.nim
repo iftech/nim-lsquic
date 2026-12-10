@@ -37,10 +37,12 @@ proc connects(
     let incoming = await accepting.wait(dialTimeout)
     outgoing.close()
     incoming.close()
-    true
-  except DialError:
-    await accepting.cancelAndWait()
-    false
+    return true
+  except DialError, AsyncTimeoutError:
+    # a refused handshake, or one that only shows up as silence
+    discard
+  await accepting.cancelAndWait()
+  false
 
 suite "key exchange groups":
   teardown:

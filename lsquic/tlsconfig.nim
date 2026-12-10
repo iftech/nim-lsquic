@@ -21,15 +21,13 @@ type TLSConfig* = ref object
     ## IANA "TLS Supported Groups" identifiers. Empty keeps BoringSSL's
     ## default list, which prefers X25519MLKEM768 and also accepts X25519.
 
-proc setGroups*(sslCtx: ptr SSL_CTX, groups: openArray[uint16]): bool =
-  ## Restricts the key-exchange groups of `sslCtx` to `groups`. An empty list
-  ## leaves the context as it is. Returns false if BoringSSL refuses the list.
+proc setGroups*(sslCtx: ptr SSL_CTX, groups: openArray[uint16]): bool {.raises: [].} =
+  ## Empty leaves the context unchanged; false means BoringSSL rejected the list.
   groups.len == 0 or
     SSL_CTX_set1_group_ids(sslCtx, unsafeAddr groups[0], csize_t(groups.len)) == 1
 
 proc validateGroups(groups: openArray[uint16]) {.raises: [QuicConfigError].} =
-  ## BoringSSL is the authority on which groups it supports, so ask it, on a
-  ## context that is thrown away, instead of keeping a list of our own.
+  ## Validate against BoringSSL supported groups
   if groups.len == 0:
     return
   let probe = SSL_CTX_new(TLS_server_method())
