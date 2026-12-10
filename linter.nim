@@ -16,7 +16,6 @@ runLint:
   ]
 
   step "License headers":
-    ignoredPatterns = ["prelude.nim", "**/lsquic_ffi.nim"]
     check header:
       severity = error
       settings:
