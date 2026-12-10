@@ -22,7 +22,7 @@ jobs:
           fail: true
           suggest: true
 
-      - name: Check License Header
-        uses: apache/skywalking-eyes/header@v0.8.0
+      - name: Run nim-lint checks
+        uses: iftech/nim-lint@v1
         with:
-          config: .github/.licenserc.yaml
+          config: linter.nim
