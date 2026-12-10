@@ -35,7 +35,7 @@ type
     tickTimeout*: Timeout
     sslCtx*: ptr SSL_CTX
     fd*: cint
-    processing: bool
+    processing*: bool
     flushScheduled: bool
     running*: bool
     ownedCids: HashSet[CidKey]
