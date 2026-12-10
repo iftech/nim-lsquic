@@ -397,6 +397,9 @@ proc setupSSLContext*(quicCtx: QuicContext) =
   if (SSL_CTX_set1_sigalgs_list(sslCtx, "ed25519:ecdsa_secp256r1_sha256") != 1):
     raiseAssert "could not set supported algorithm list"
 
+  if not sslCtx.setGroups(quicCtx.tlsConfig.groups):
+    raiseAssert "could not set key exchange groups"
+
   if quicCtx of ClientContext or quicCtx.tlsConfig.certVerifier.isSome:
     SSL_CTX_set_custom_verify(
       sslCtx, SSL_VERIFY_PEER or SSL_VERIFY_FAIL_IF_NO_PEER_CERT, verifyCertificate
