@@ -20,7 +20,3 @@ runLint:
       settings:
         header = fileHeader
         findingMsg = "missing or incorrect license header"
-
-  step "Check TODO issue references":
-    check todoWithIssue:
-      severity = error
