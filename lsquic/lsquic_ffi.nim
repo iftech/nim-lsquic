@@ -1086,6 +1086,10 @@ proc lsquic_conn_get_full_cert_chain*(
   a0: ptr lsquic_conn_t
 ): ptr struct_stack_st_X509 {.cdecl, importc: "lsquic_conn_get_full_cert_chain".}
 
+proc lsquic_stream_peer_reset_code*(
+  s: ptr lsquic_stream_t
+): uint64 {.cdecl, importc: "lsquic_stream_peer_reset_code".}
+
 proc lsquic_stream_id*(
   s: ptr lsquic_stream_t
 ): lsquic_stream_id_t {.cdecl, importc: "lsquic_stream_id".}

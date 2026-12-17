@@ -26,6 +26,13 @@ proc onReset*(
 
   let streamCtx = cast[Stream](ctx)
 
+  if not stream.isNil:
+    # LSQUIC exposes the current direction's code only during on_reset.
+    let code = Opt.some(lsquic_stream_peer_reset_code(stream))
+    if sHow in {ResetRead, ResetReadWrite}:
+      streamCtx.readResetCode = code
+    if sHow in {ResetWrite, ResetReadWrite}:
+      streamCtx.writeResetCode = code
   streamCtx.markResetByPeer(sHow)
 
   if streamCtx.readResetByPeer():

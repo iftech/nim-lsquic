@@ -646,12 +646,20 @@ suite "lifecycle":
     check (await incomingStream.readOnce(buf)) == 1
     let reading = incomingStream.readOnce(buf)
 
-    outgoingStream.reset()
+    check outgoingStream.id == incomingStream.id
+    let another = await peers.outgoing.openStream()
+    await another.write(@[2'u8])
+    let remote = await peers.incoming.incomingStream()
+    check another.id == remote.id and another.id > outgoingStream.id
+    await another.close()
+    await remote.close()
+    outgoingStream.reset(0x8ef53bcf'u32)
     outgoingStream.reset()
 
     expect StreamResetError:
       discard await reading.wait(timeout)
     check not incomingStream.isEof
+    check incomingStream.readResetCode == Opt.some(0x8ef53bcf'u64)
     expect StreamResetError:
       await incomingStream.write(@[2'u8])
 
@@ -674,6 +682,8 @@ suite "lifecycle":
     expect StreamResetError:
       await writing.wait(timeout)
     check incomingStream.writeResetByPeer()
+    check incomingStream.writeResetCode.isSome
+    check incomingStream.readResetCode.isNone
     await incomingStream.closed.wait().wait(timeout)
 
   asyncTest "abort closes peer reads and resets peer writes":

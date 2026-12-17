@@ -32,6 +32,7 @@ type ReadContext = object
 
 type Stream* = ref object
   quicStream*: ptr lsquic_stream_t
+  id*: uint64 ## Native stream ID, retained after the engine releases the stream.
   canRead*: bool
   canWrite*: bool
   closedByEngine*: bool
@@ -41,6 +42,8 @@ type Stream* = ref object
   closed*: AsyncEvent
   resetByPeer*: bool
   resetHow*: StreamResetHow
+  readResetCode*: Opt[uint64] ## Peer RESET_STREAM code, when reported by LSQUIC.
+  writeResetCode*: Opt[uint64] ## Peer STOP_SENDING code, when reported by LSQUIC.
   writeLock*: AsyncLock
   toWrite*: Opt[WriteTask]
   readLock*: AsyncLock
@@ -242,12 +245,12 @@ proc abort*(stream: Stream) =
   if not stream.closed.isSet():
     stream.closed.fire()
 
-proc reset*(stream: Stream) {.raises: [].} =
-  ## Aborts both directions, sending RESET_STREAM and STOP_SENDING where the
-  ## stream state permits. A sending side already closed with FIN stays closed.
+proc reset*(stream: Stream, code: uint32 = 0) {.raises: [].} =
+  ## Abort both directions. The code applies to RESET_STREAM when the sending
+  ## side has not already sent FIN. LSQUIC controls STOP_SENDING separately.
   if stream.canWrite and not stream.closedByEngine and not stream.quicStream.isNil and
       not stream.closeRequested:
-    lsquic_stream_maybe_reset(stream.quicStream, 0, 1)
+    lsquic_stream_maybe_reset(stream.quicStream, uint64(code), 1)
   stream.abort()
 
 proc close*(stream: Stream) {.async: (raises: [StreamError, CancelledError]).} =
