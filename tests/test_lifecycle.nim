@@ -639,22 +639,25 @@ suite "lifecycle":
     defer:
       await peers.stop()
 
-    # A server-initiated stream has a nonzero ID on both endpoints.
-    let outgoingStream = await peers.incoming.openStream()
+    let outgoingStream = await peers.outgoing.openStream()
     await outgoingStream.write(@[1'u8])
-    let incomingStream = await peers.outgoing.incomingStream()
+    let incomingStream = await peers.incoming.incomingStream()
     var buf = newSeq[byte](1)
     check (await incomingStream.readOnce(buf)) == 1
     let reading = incomingStream.readOnce(buf)
 
-    check outgoingStream.id != 0 and outgoingStream.id == incomingStream.id
-    outgoingStream.reset(0x8ef53bcf'u32)
+    check outgoingStream.id == 0
+    check incomingStream.id == outgoingStream.id
+    const resetCode = (1'u64 shl 62) - 1
+    expect AssertionDefect:
+      outgoingStream.reset(resetCode + 1)
+    outgoingStream.reset(resetCode)
     outgoingStream.reset()
 
     expect StreamResetError:
       discard await reading.wait(timeout)
     check not incomingStream.isEof
-    check incomingStream.readResetCode == Opt.some(0x8ef53bcf'u64)
+    check incomingStream.readResetCode == Opt.some(resetCode)
     expect StreamResetError:
       await incomingStream.write(@[2'u8])
 
@@ -677,7 +680,7 @@ suite "lifecycle":
     expect StreamResetError:
       await writing.wait(timeout)
     check incomingStream.writeResetByPeer()
-    check incomingStream.writeResetCode.isSome
+    check incomingStream.writeResetCode == Opt.some(0x100'u64)
     check incomingStream.readResetCode.isNone
     await incomingStream.closed.wait().wait(timeout)
 
