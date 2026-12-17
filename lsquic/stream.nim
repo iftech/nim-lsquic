@@ -32,6 +32,9 @@ type ReadContext = object
 
 type Stream* = ref object
   quicStream*: ptr lsquic_stream_t
+  id*: uint64
+    ## Assigned when LSQUIC creates the stream and retained after closure.
+    ## A pending stream's default ID is zero, which is also a valid native ID.
   canRead*: bool
   canWrite*: bool
   closedByEngine*: bool
@@ -41,6 +44,8 @@ type Stream* = ref object
   closed*: AsyncEvent
   resetByPeer*: bool
   resetHow*: StreamResetHow
+  readResetCode*: Opt[uint64] ## Peer RESET_STREAM code, when reported by LSQUIC.
+  writeResetCode*: Opt[uint64] ## Peer STOP_SENDING code, when reported by LSQUIC.
   writeLock*: AsyncLock
   toWrite*: Opt[WriteTask]
   readLock*: AsyncLock
@@ -205,12 +210,16 @@ template processWhenAvailable(stream: Stream) =
   if not isNil(stream.doProcess):
     stream.doProcess(true)
 
-proc requestClose(stream: Stream): bool {.raises: [].} =
+proc requestClose(stream: Stream, resetCode = Opt.none(uint64)): bool {.raises: [].} =
   if stream.closedByEngine or stream.quicStream.isNil or stream.closeRequested:
     return true
 
   stream.closeRequested = true
-  let ret = lsquic_stream_close(stream.quicStream)
+  let ret =
+    if resetCode.isSome:
+      lsquic_stream_reset(stream.quicStream, resetCode.get())
+    else:
+      lsquic_stream_close(stream.quicStream)
   if ret != 0:
     let closeErrno = errno
     if closeErrno == EBADF:
@@ -231,24 +240,26 @@ proc closeIfDone*(stream: Stream): bool {.raises: [].} =
 
   true
 
-proc abort*(stream: Stream) =
-  ## Fails local operations and closes the native stream. The peer may receive
-  ## FIN; use `reset` to abort the sending direction instead.
+proc abortImpl(stream: Stream, resetCode: Opt[uint64]) =
   stream.closeWrite = true
   stream.markReadFailed("stream aborted")
   stream.abortPendingWrites("stream aborted")
   stream.failPendingRead(newException(StreamError, stream.readFailure))
-  discard stream.requestClose()
+  discard stream.requestClose(resetCode)
   if not stream.closed.isSet():
     stream.closed.fire()
 
-proc reset*(stream: Stream) {.raises: [].} =
-  ## Aborts both directions, sending RESET_STREAM and STOP_SENDING where the
-  ## stream state permits. A sending side already closed with FIN stays closed.
-  if stream.canWrite and not stream.closedByEngine and not stream.quicStream.isNil and
-      not stream.closeRequested:
-    lsquic_stream_maybe_reset(stream.quicStream, 0, 1)
-  stream.abort()
+proc abort*(stream: Stream) =
+  ## Fails local operations and closes the native stream. The peer may receive
+  ## FIN; use `reset` to abort the sending direction instead.
+  stream.abortImpl(Opt.none(uint64))
+
+proc reset*(stream: Stream, code: uint64 = 0) {.raises: [].} =
+  ## Abort open directions with a 62-bit application code. After sending FIN,
+  ## the code still reaches the peer in STOP_SENDING.
+  if code >= (1'u64 shl 62):
+    raiseAssert "stream reset code exceeds the QUIC varint limit"
+  stream.abortImpl(Opt.some(code))
 
 proc close*(stream: Stream) {.async: (raises: [StreamError, CancelledError]).} =
   if stream.closeWrite or stream.closedByEngine:

@@ -19,6 +19,7 @@ template borrowCEnumOps(T: typedesc) =
 
 type
   enum_lsquic_version* = distinct cuint
+  enum_lsquic_cc* = distinct cuint
   enum_lsquic_hsk_status* = distinct cuint
   enum_lsquic_hsi_flag* = distinct cuint
   enum_lsquic_logger_timestamp_style* = distinct cuint
@@ -27,6 +28,7 @@ type
   enum_LSQUIC_CONN_STATUS* = distinct cuint
 
 borrowCEnumOps(enum_lsquic_version)
+borrowCEnumOps(enum_lsquic_cc)
 borrowCEnumOps(enum_lsquic_hsk_status)
 borrowCEnumOps(enum_lsquic_hsi_flag)
 borrowCEnumOps(enum_lsquic_logger_timestamp_style)
@@ -41,13 +43,21 @@ const
   LSQVER_043* = enum_lsquic_version(0)
   LSQVER_046* = enum_lsquic_version(1)
   LSQVER_050* = enum_lsquic_version(2)
-  LSQVER_ID27* = enum_lsquic_version(3)
-  LSQVER_ID29* = enum_lsquic_version(4)
-  LSQVER_I001* = enum_lsquic_version(5)
-  LSQVER_I002* = enum_lsquic_version(6)
-  LSQVER_RESVED* = enum_lsquic_version(7)
-  N_LSQVER* = enum_lsquic_version(8)
-  LSQVER_VERNEG* = enum_lsquic_version(9)
+  LSQVER_ID29* = enum_lsquic_version(3)
+  LSQVER_I001* = enum_lsquic_version(4)
+  LSQVER_I002* = enum_lsquic_version(5)
+  LSQVER_RESVED* = enum_lsquic_version(6)
+  N_LSQVER* = enum_lsquic_version(7)
+  LSQVER_VERNEG* = enum_lsquic_version(8)
+
+  LSQUIC_CC_DEFAULT* = enum_lsquic_cc(0)
+  LSQUIC_CC_FIRST* = LSQUIC_CC_DEFAULT
+  LSQUIC_CC_CUBIC* = enum_lsquic_cc(1)
+  LSQUIC_CC_BBR* = enum_lsquic_cc(2)
+  LSQUIC_CC_BBR_COPILOT* = enum_lsquic_cc(4)
+  LSQUIC_CC_BBR3* = enum_lsquic_cc(5)
+  LSQUIC_CC_LAST* = LSQUIC_CC_BBR3
+  LSQUIC_DF_CC_ALGO* = LSQUIC_CC_BBR
 
   LSQ_HSK_FAIL* = enum_lsquic_hsk_status(0)
   LSQ_HSK_OK* = enum_lsquic_hsk_status(1)
@@ -71,6 +81,8 @@ const
 
   LSQCP_MAX_PACING_RATE* = enum_lsquic_conn_param(1)
   LSQCP_ENABLE_BW_SAMPLER* = enum_lsquic_conn_param(2)
+  LSQCP_CC_ALGO* = enum_lsquic_conn_param(3)
+  LSQCP_BBR3_LOSS_MODE* = enum_lsquic_conn_param(4)
 
   LSCONN_ST_HSK_IN_PROGRESS* = enum_LSQUIC_CONN_STATUS(0)
   LSCONN_ST_CONNECTED* = enum_LSQUIC_CONN_STATUS(1)

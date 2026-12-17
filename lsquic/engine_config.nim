@@ -8,7 +8,8 @@ type
   CongestionControl* = enum
     Cubic = 1
     Bbr = 2
-    Adaptive = 3
+    BbrCopilot = 4
+    Bbr3 = 5
 
   QuicEngineConfig* = object
     handshakeTimeout*: Opt[Duration]
@@ -75,7 +76,7 @@ proc apply*(
   applyUint(config.maxStreamFlowControlWindow, settings.es_max_sfcw)
 
   if config.congestionControl.isSome:
-    settings.es_cc_algo = config.congestionControl.unsafeGet().cuint
+    settings.es_cc_algo = enum_lsquic_cc(config.congestionControl.unsafeGet().cuint)
   if config.allowMigration.isSome:
     settings.es_allow_migration = config.allowMigration.unsafeGet().cint
   if config.enablePathMtuDiscovery.isSome:
@@ -97,7 +98,7 @@ proc initSettings*(
   let flags = if server: LSENG_SERVER.cuint else: 0.cuint
   lsquic_engine_init_settings(addr settings, flags)
   settings.es_versions = 1.cuint shl LSQVER_I001.cuint
-  settings.es_cc_algo = Cubic.cuint
+  settings.es_cc_algo = LSQUIC_CC_CUBIC
   settings.es_base_plpmtu = 1280
   settings.es_init_max_streams_bidi = 100
   settings.es_honor_prst = 1

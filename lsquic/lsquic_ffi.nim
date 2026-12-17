@@ -46,11 +46,11 @@ const XXH_HEADER_NAME = "-DXXH_HEADER_NAME=\"<lsquic_xxhash.h>\""
 {.compile("../libs/lsquic/src/liblsquic/ls-qpack/lsqpack.c", XXH_HEADER_NAME).}
 {.compile("../libs/lsquic/src/lshpack/lshpack.c", XXH_HEADER_NAME).}
 {.compile: "../libs/lsquic/src/liblsquic/ls-sfparser.c".}
-{.compile: "../libs/lsquic/src/liblsquic/lsquic_adaptive_cc.c".}
 {.compile: "../libs/lsquic/src/liblsquic/lsquic_alarmset.c".}
 {.compile: "../libs/lsquic/src/liblsquic/lsquic_arr.c".}
 {.compile: "../libs/lsquic/src/liblsquic/lsquic_attq.c".}
 {.compile: "../libs/lsquic/src/liblsquic/lsquic_bbr.c".}
+{.compile: "../libs/lsquic/src/liblsquic/lsquic_bbr3.c".}
 {.compile: "../libs/lsquic/src/liblsquic/lsquic_bw_sampler.c".}
 {.compile: "../libs/lsquic/src/liblsquic/lsquic_cfcw.c".}
 {.compile: "../libs/lsquic/src/liblsquic/lsquic_chsk_stream.c".}
@@ -156,13 +156,13 @@ type
     ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic_types.h:58:36
   struct_lsquic_http_headers* {.pure, inheritable, bycopy.} = object
     count*: cint
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1801:8
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1827:8
     headers*: ptr struct_lsxpack_header
 
   struct_lsquic_stream_if* {.pure, inheritable, bycopy.} = object
     on_new_conn*:
       proc(a0: pointer, a1: ptr lsquic_conn_t): ptr lsquic_conn_ctx_t {.cdecl.}
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:165:8
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:157:8
     on_goaway_received*: proc(a0: ptr lsquic_conn_t): void {.cdecl.}
     on_conn_closed*: proc(a0: ptr lsquic_conn_t): void {.cdecl.}
     on_new_stream*:
@@ -194,10 +194,10 @@ type
     ## Generated based on /usr/include/x86_64-linux-gnu/sys/types.h:108:19
   lsquic_lookup_cert_f* =
     proc(a0: pointer, a1: ptr SockAddr, a2: cstring): ptr struct_ssl_ctx_st {.cdecl.}
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:266:31
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:262:31
   struct_lsquic_engine_settings* {.pure, inheritable, bycopy.} = object
     es_versions*: cuint
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:509:8
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:526:8
     es_cfcw*: cuint
     es_sfcw*: cuint
     es_max_cfcw*: cuint
@@ -225,8 +225,8 @@ type
     es_proc_time_thresh*: cuint
     es_pace_packets*: cint
     es_clock_granularity*: cuint
-    es_cc_algo*: cuint
-    es_cc_rtt_thresh*: cuint
+    es_cc_algo*: enum_lsquic_cc
+    es_bbr3_loss_mode*: cuint
     es_enable_bw_sampler*: cint
     es_noprogress_timeout*: cuint
     es_init_max_data*: cuint
@@ -280,7 +280,7 @@ type
 
   struct_lsquic_out_spec* {.pure, inheritable, bycopy.} = object
     iov*: ptr struct_iovec
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1269:8
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1295:8
     iovlen*: csize_t
     local_sa*: ptr SockAddr
     dest_sa*: ptr SockAddr
@@ -295,12 +295,12 @@ type
 
   lsquic_packets_out_f* =
     proc(a0: pointer, a1: ptr struct_lsquic_out_spec, a2: cuint): cint {.cdecl.}
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1293:15
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1319:15
   struct_lsquic_shared_hash_if* {.pure, inheritable, bycopy.} = object
     shi_insert*: proc(
       a0: pointer, a1: pointer, a2: cuint, a3: pointer, a4: cuint, a5: time_t
     ): cint {.cdecl.}
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1303:8
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1329:8
     shi_delete*: proc(a0: pointer, a1: pointer, a2: cuint): cint {.cdecl.}
     shi_lookup*: proc(
       a0: pointer, a1: pointer, a2: cuint, a3: ptr pointer, a4: ptr cuint
@@ -312,18 +312,18 @@ type
     pmi_allocate*: proc(
       a0: pointer, a1: pointer, a2: ptr lsquic_conn_ctx_t, a3: cushort, a4: cschar
     ): pointer {.cdecl.}
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1341:8
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1367:8
     pmi_release*:
       proc(a0: pointer, a1: pointer, a2: pointer, a3: cschar): void {.cdecl.}
     pmi_return*: proc(a0: pointer, a1: pointer, a2: pointer, a3: cschar): void {.cdecl.}
 
   lsquic_cids_update_f* =
     proc(a0: pointer, a1: ptr pointer, a2: ptr lsquic_cid_t, a3: cuint): void {.cdecl.}
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1362:16
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1388:16
   struct_lsquic_hset_if* {.pure, inheritable, bycopy.} = object
     hsi_create_header_set*:
       proc(a0: pointer, a1: ptr lsquic_stream_t, a2: cint): pointer {.cdecl.}
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1380:8
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1406:8
     hsi_prepare_decode*: proc(
       a0: pointer, a1: ptr struct_lsxpack_header, a2: csize_t
     ): ptr struct_lsxpack_header {.cdecl.}
@@ -334,7 +334,7 @@ type
 
   struct_lsquic_engine_api* {.pure, inheritable, bycopy.} = object
     ea_settings*: ptr struct_lsquic_engine_settings
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1453:8
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1479:8
     ea_stream_if*: ptr struct_lsquic_stream_if
     ea_stream_if_ctx*: pointer
     ea_packets_out*: lsquic_packets_out_f
@@ -363,22 +363,22 @@ type
 
   struct_lsquic_reader* {.pure, inheritable, bycopy.} = object
     lsqr_read*: proc(a0: pointer, a1: pointer, a2: csize_t): csize_t {.cdecl.}
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1760:8
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1786:8
     lsqr_size*: proc(a0: pointer): csize_t {.cdecl.}
     lsqr_ctx*: pointer
 
   struct_lsquic_ext_http_prio* {.pure, inheritable, bycopy.} = object
     urgency*: uint8
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1970:8
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:2002:8
     incremental*: cschar
 
   struct_lsquic_logger_if* {.pure, inheritable, bycopy.} = object
     log_buf*: proc(a0: pointer, a1: cstring, a2: csize_t): cint {.cdecl.}
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:2043:8
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:2075:8
 
   struct_lsquic_conn_info* {.pure, inheritable, bycopy.} = object
     lci_cwnd*: uint32
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:2267:8
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:2319:8
     lci_pmtu*: uint32
     lci_rtt*: uint32
     lci_rttvar*: uint32
@@ -411,509 +411,526 @@ else:
       ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic_types.h:30:9
 when 4 is static:
   const LSQUIC_MAJOR_VERSION* = 4
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:28:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:27:9
 else:
   let LSQUIC_MAJOR_VERSION* = 4
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:27:9
+when 13 is static:
+  const LSQUIC_MINOR_VERSION* = 13
     ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:28:9
-when 10 is static:
-  const LSQUIC_MINOR_VERSION* = 10
+else:
+  let LSQUIC_MINOR_VERSION* = 13
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:28:9
+when 0 is static:
+  const LSQUIC_PATCH_VERSION* = 0
     ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:29:9
 else:
-  let LSQUIC_MINOR_VERSION* = 10
+  let LSQUIC_PATCH_VERSION* = 0
     ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:29:9
-when 2 is static:
-  const LSQUIC_PATCH_VERSION* = 2
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:30:9
-else:
-  let LSQUIC_PATCH_VERSION* = 2
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:30:9
 when 100 is static:
   const LSQUIC_DF_MAX_STREAMS_IN* = 100
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:291:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:287:9
 else:
   let LSQUIC_DF_MAX_STREAMS_IN* = 100
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:291:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:287:9
 when LSQUIC_DF_CFCW_SERVER is typedesc:
   type LSQUIC_DF_INIT_MAX_DATA_SERVER* = LSQUIC_DF_CFCW_SERVER
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:294:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:290:9
 
 else:
   when LSQUIC_DF_CFCW_SERVER is static:
     const LSQUIC_DF_INIT_MAX_DATA_SERVER* = LSQUIC_DF_CFCW_SERVER
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:294:9
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:290:9
   else:
     let LSQUIC_DF_INIT_MAX_DATA_SERVER* = LSQUIC_DF_CFCW_SERVER
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:294:9
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:290:9
 when LSQUIC_DF_CFCW_CLIENT is typedesc:
   type LSQUIC_DF_INIT_MAX_DATA_CLIENT* = LSQUIC_DF_CFCW_CLIENT
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:295:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:291:9
 
 else:
   when LSQUIC_DF_CFCW_CLIENT is static:
     const LSQUIC_DF_INIT_MAX_DATA_CLIENT* = LSQUIC_DF_CFCW_CLIENT
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:295:9
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:291:9
   else:
     let LSQUIC_DF_INIT_MAX_DATA_CLIENT* = LSQUIC_DF_CFCW_CLIENT
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:295:9
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:291:9
 when LSQUIC_DF_SFCW_SERVER is typedesc:
   type LSQUIC_DF_INIT_MAX_STREAM_DATA_BIDI_REMOTE_SERVER* = LSQUIC_DF_SFCW_SERVER
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:296:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:292:9
 
 else:
   when LSQUIC_DF_SFCW_SERVER is static:
     const LSQUIC_DF_INIT_MAX_STREAM_DATA_BIDI_REMOTE_SERVER* = LSQUIC_DF_SFCW_SERVER
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:296:9
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:292:9
   else:
     let LSQUIC_DF_INIT_MAX_STREAM_DATA_BIDI_REMOTE_SERVER* = LSQUIC_DF_SFCW_SERVER
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:296:9
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:292:9
 when 0 is static:
   const LSQUIC_DF_INIT_MAX_STREAM_DATA_BIDI_LOCAL_SERVER* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:297:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:293:9
 else:
   let LSQUIC_DF_INIT_MAX_STREAM_DATA_BIDI_LOCAL_SERVER* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:297:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:293:9
 when 0 is static:
   const LSQUIC_DF_INIT_MAX_STREAM_DATA_BIDI_REMOTE_CLIENT* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:298:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:294:9
 else:
   let LSQUIC_DF_INIT_MAX_STREAM_DATA_BIDI_REMOTE_CLIENT* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:298:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:294:9
 when LSQUIC_DF_SFCW_CLIENT is typedesc:
   type LSQUIC_DF_INIT_MAX_STREAM_DATA_BIDI_LOCAL_CLIENT* = LSQUIC_DF_SFCW_CLIENT
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:299:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:295:9
 
 else:
   when LSQUIC_DF_SFCW_CLIENT is static:
     const LSQUIC_DF_INIT_MAX_STREAM_DATA_BIDI_LOCAL_CLIENT* = LSQUIC_DF_SFCW_CLIENT
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:299:9
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:295:9
   else:
     let LSQUIC_DF_INIT_MAX_STREAM_DATA_BIDI_LOCAL_CLIENT* = LSQUIC_DF_SFCW_CLIENT
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:299:9
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:295:9
 when LSQUIC_DF_MAX_STREAMS_IN is typedesc:
   type LSQUIC_DF_INIT_MAX_STREAMS_BIDI* = LSQUIC_DF_MAX_STREAMS_IN
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:300:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:296:9
 
 else:
   when LSQUIC_DF_MAX_STREAMS_IN is static:
     const LSQUIC_DF_INIT_MAX_STREAMS_BIDI* = LSQUIC_DF_MAX_STREAMS_IN
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:300:9
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:296:9
   else:
     let LSQUIC_DF_INIT_MAX_STREAMS_BIDI* = LSQUIC_DF_MAX_STREAMS_IN
-      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:300:9
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:296:9
 when 100 is static:
   const LSQUIC_DF_INIT_MAX_STREAMS_UNI_CLIENT* = 100
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:301:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:297:9
 else:
   let LSQUIC_DF_INIT_MAX_STREAMS_UNI_CLIENT* = 100
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:301:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:297:9
 when 3 is static:
   const LSQUIC_DF_INIT_MAX_STREAMS_UNI_SERVER* = 3
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:302:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:298:9
 else:
   let LSQUIC_DF_INIT_MAX_STREAMS_UNI_SERVER* = 3
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:302:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:298:9
 when 30 is static:
   const LSQUIC_DF_IDLE_TIMEOUT* = 30
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:310:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:306:9
 else:
   let LSQUIC_DF_IDLE_TIMEOUT* = 30
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:310:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:306:9
 when 15 is static:
   const LSQUIC_DF_PING_PERIOD* = 15
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:315:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:311:9
 else:
   let LSQUIC_DF_PING_PERIOD* = 15
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:315:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:311:9
 when 0 is static:
   const LSQUIC_DF_PING_WITHOUT_STREAMS* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:320:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:316:9
 else:
   let LSQUIC_DF_PING_WITHOUT_STREAMS* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:320:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:316:9
 when 1 is static:
   const LSQUIC_DF_SILENT_CLOSE* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:328:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:324:9
 else:
   let LSQUIC_DF_SILENT_CLOSE* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:328:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:324:9
 when 0 is static:
   const LSQUIC_DF_MAX_HEADER_LIST_SIZE* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:334:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:330:9
 else:
   let LSQUIC_DF_MAX_HEADER_LIST_SIZE* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:334:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:330:9
 when 1 is static:
   const LSQUIC_DF_MAX_HEADER_SETS_SERVER* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:339:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:335:9
 else:
   let LSQUIC_DF_MAX_HEADER_SETS_SERVER* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:339:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:335:9
 when 2 is static:
   const LSQUIC_DF_MAX_HEADER_SETS_CLIENT* = 2
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:344:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:340:9
 else:
   let LSQUIC_DF_MAX_HEADER_SETS_CLIENT* = 2
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:344:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:340:9
 when "LSQUIC" is static:
   const LSQUIC_DF_UA* = "LSQUIC"
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:347:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:343:9
 else:
   let LSQUIC_DF_UA* = "LSQUIC"
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:347:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:343:9
 when 86400 is static:
   const LSQUIC_DF_STTL* = 86400
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:349:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:345:9
 else:
   let LSQUIC_DF_STTL* = 86400
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:349:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:345:9
 when 20 is static:
   const LSQUIC_DF_MAX_CRYPTO_STASH* = 20
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:352:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:348:9
 else:
   let LSQUIC_DF_MAX_CRYPTO_STASH* = 20
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:352:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:348:9
 when 1 is static:
   const LSQUIC_DF_SUPPORT_SREJ_SERVER* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:353:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:349:9
 else:
   let LSQUIC_DF_SUPPORT_SREJ_SERVER* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:353:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:349:9
 when 0 is static:
   const LSQUIC_DF_SUPPORT_SREJ_CLIENT* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:354:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:350:9
 else:
   let LSQUIC_DF_SUPPORT_SREJ_CLIENT* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:354:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:350:9
 when 0 is static:
   const LSQUIC_DF_SUPPORT_NSTP* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:357:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:353:9
 else:
   let LSQUIC_DF_SUPPORT_NSTP* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:357:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:353:9
 when 0 is static:
   const LSQUIC_DF_SUPPORT_PUSH* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:359:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:355:9
 else:
   let LSQUIC_DF_SUPPORT_PUSH* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:359:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:355:9
 when 1 is static:
   const LSQUIC_DF_SUPPORT_TCID0* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:360:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:356:9
 else:
   let LSQUIC_DF_SUPPORT_TCID0* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:360:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:356:9
 when 0 is static:
   const LSQUIC_DF_HONOR_PRST* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:362:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:358:9
 else:
   let LSQUIC_DF_HONOR_PRST* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:362:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:358:9
 when 0 is static:
   const LSQUIC_DF_SEND_PRST* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:368:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:364:9
 else:
   let LSQUIC_DF_SEND_PRST* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:368:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:364:9
 when 1 is static:
   const LSQUIC_DF_SEND_VERNEG* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:374:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:370:9
 else:
   let LSQUIC_DF_SEND_VERNEG* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:374:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:370:9
 when 1000 is static:
   const LSQUIC_DF_PROGRESS_CHECK* = 1000
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:377:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:373:9
 else:
   let LSQUIC_DF_PROGRESS_CHECK* = 1000
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:377:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:373:9
 when 0 is static:
   const LSQUIC_DF_RW_ONCE* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:380:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:376:9
 else:
   let LSQUIC_DF_RW_ONCE* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:380:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:376:9
 when 0 is static:
   const LSQUIC_DF_PROC_TIME_THRESH* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:383:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:379:9
 else:
   let LSQUIC_DF_PROC_TIME_THRESH* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:383:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:379:9
 when 1 is static:
   const LSQUIC_DF_PACE_PACKETS* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:386:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:382:9
 else:
   let LSQUIC_DF_PACE_PACKETS* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:386:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:382:9
 when 1000 is static:
   const LSQUIC_DF_CLOCK_GRANULARITY* = 1000
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:389:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:385:9
 else:
   let LSQUIC_DF_CLOCK_GRANULARITY* = 1000
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:389:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:385:9
 when 8 is static:
   const LSQUIC_DF_SCID_LEN* = 8
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:392:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:388:9
 else:
   let LSQUIC_DF_SCID_LEN* = 8
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:392:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:388:9
 when 60 is static:
   const LSQUIC_DF_SCID_ISS_RATE* = 60
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:395:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:391:9
 else:
   let LSQUIC_DF_SCID_ISS_RATE* = 60
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:395:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:391:9
 when 100 is static:
   const LSQUIC_DF_QPACK_DEC_MAX_BLOCKED* = 100
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:397:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:393:9
 else:
   let LSQUIC_DF_QPACK_DEC_MAX_BLOCKED* = 100
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:397:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:393:9
 when 4096 is static:
   const LSQUIC_DF_QPACK_DEC_MAX_SIZE* = 4096
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:398:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:394:9
 else:
   let LSQUIC_DF_QPACK_DEC_MAX_SIZE* = 4096
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:398:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:394:9
 when 100 is static:
   const LSQUIC_DF_QPACK_ENC_MAX_BLOCKED* = 100
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:399:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:395:9
 else:
   let LSQUIC_DF_QPACK_ENC_MAX_BLOCKED* = 100
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:399:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:395:9
 when 4096 is static:
   const LSQUIC_DF_QPACK_ENC_MAX_SIZE* = 4096
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:400:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:396:9
 else:
   let LSQUIC_DF_QPACK_ENC_MAX_SIZE* = 4096
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:400:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:396:9
 when 0 is static:
   const LSQUIC_DF_QPACK_EXPERIMENT* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:403:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:399:9
 else:
   let LSQUIC_DF_QPACK_EXPERIMENT* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:403:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:399:9
 when 0 is static:
   const LSQUIC_DF_ECN* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:406:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:402:9
 else:
   let LSQUIC_DF_ECN* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:406:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:402:9
 when 1 is static:
   const LSQUIC_DF_ALLOW_MIGRATION* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:409:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:405:9
 else:
   let LSQUIC_DF_ALLOW_MIGRATION* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:409:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:405:9
 when 10 is static:
   const LSQUIC_DF_RETRY_TOKEN_DURATION* = 10
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:412:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:408:9
 else:
   let LSQUIC_DF_RETRY_TOKEN_DURATION* = 10
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:412:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:408:9
 when 2 is static:
   const LSQUIC_DF_QL_BITS* = 2
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:415:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:411:9
 else:
   let LSQUIC_DF_QL_BITS* = 2
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:415:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:411:9
 when 1 is static:
   const LSQUIC_DF_SPIN* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:418:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:414:9
 else:
   let LSQUIC_DF_SPIN* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:418:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:414:9
 when 1 is static:
   const LSQUIC_DF_DELAYED_ACKS* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:421:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:417:9
 else:
   let LSQUIC_DF_DELAYED_ACKS* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:421:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:417:9
 when 3 is static:
   const LSQUIC_DF_PTPC_PERIODICITY* = 3
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:427:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:423:9
 else:
   let LSQUIC_DF_PTPC_PERIODICITY* = 3
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:427:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:423:9
 when 150 is static:
   const LSQUIC_DF_PTPC_MAX_PACKTOL* = 150
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:428:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:424:9
 else:
   let LSQUIC_DF_PTPC_MAX_PACKTOL* = 150
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:428:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:424:9
 when 1 is static:
   const LSQUIC_DF_PTPC_DYN_TARGET* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:429:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:425:9
 else:
   let LSQUIC_DF_PTPC_DYN_TARGET* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:429:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:425:9
 when 1.0 is static:
   const LSQUIC_DF_PTPC_TARGET* = 1.0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:430:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:426:9
 else:
   let LSQUIC_DF_PTPC_TARGET* = 1.0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:430:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:426:9
 when 0.8 is static:
   const LSQUIC_DF_PTPC_PROP_GAIN* = 0.8
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:431:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:427:9
 else:
   let LSQUIC_DF_PTPC_PROP_GAIN* = 0.8
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:431:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:427:9
 when 0.35 is static:
   const LSQUIC_DF_PTPC_INT_GAIN* = 0.35
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:432:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:428:9
 else:
   let LSQUIC_DF_PTPC_INT_GAIN* = 0.35
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:432:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:428:9
 when 0.05 is static:
   const LSQUIC_DF_PTPC_ERR_THRESH* = 0.05
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:433:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:429:9
 else:
   let LSQUIC_DF_PTPC_ERR_THRESH* = 0.05
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:433:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:429:9
 when 0.05 is static:
   const LSQUIC_DF_PTPC_ERR_DIVISOR* = 0.05
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:434:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:430:9
 else:
   let LSQUIC_DF_PTPC_ERR_DIVISOR* = 0.05
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:434:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:430:9
 when 1 is static:
   const LSQUIC_DF_TIMESTAMPS* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:437:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:433:9
 else:
   let LSQUIC_DF_TIMESTAMPS* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:437:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:433:9
 when 3 is static:
   const LSQUIC_DF_AMP_FACTOR* = 3
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:440:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:436:9
 else:
   let LSQUIC_DF_AMP_FACTOR* = 3
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:440:9
-when 3 is static:
-  const LSQUIC_DF_CC_ALGO* = 3
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:443:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:436:9
+when 0 is static:
+  const LSQUIC_BBR3_LOSS_REGULAR* = 0
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:458:9
 else:
-  let LSQUIC_DF_CC_ALGO* = 3
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:443:9
-when 1500 is static:
-  const LSQUIC_DF_CC_RTT_THRESH* = 1500
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:446:9
+  let LSQUIC_BBR3_LOSS_REGULAR* = 0
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:458:9
+when 1 is static:
+  const LSQUIC_BBR3_LOSS_MEDIUM* = 1
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:459:9
 else:
-  let LSQUIC_DF_CC_RTT_THRESH* = 1500
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:446:9
+  let LSQUIC_BBR3_LOSS_MEDIUM* = 1
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:459:9
+when 2 is static:
+  const LSQUIC_BBR3_LOSS_HIGH* = 2
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:460:9
+else:
+  let LSQUIC_BBR3_LOSS_HIGH* = 2
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:460:9
+when LSQUIC_BBR3_LOSS_REGULAR is typedesc:
+  type LSQUIC_DF_BBR3_LOSS_MODE* = LSQUIC_BBR3_LOSS_REGULAR
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:463:9
+
+else:
+  when LSQUIC_BBR3_LOSS_REGULAR is static:
+    const LSQUIC_DF_BBR3_LOSS_MODE* = LSQUIC_BBR3_LOSS_REGULAR
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:463:9
+  else:
+    let LSQUIC_DF_BBR3_LOSS_MODE* = LSQUIC_BBR3_LOSS_REGULAR
+      ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:463:9
 when 0 is static:
   const LSQUIC_DF_ENABLE_BW_SAMPLER* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:449:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:466:9
 else:
   let LSQUIC_DF_ENABLE_BW_SAMPLER* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:449:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:466:9
 when 0 is static:
   const LSQUIC_DF_DATAGRAMS* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:452:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:469:9
 else:
   let LSQUIC_DF_DATAGRAMS* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:452:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:469:9
 when 1 is static:
   const LSQUIC_DF_OPTIMISTIC_NAT* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:455:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:472:9
 else:
   let LSQUIC_DF_OPTIMISTIC_NAT* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:455:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:472:9
 when 1 is static:
   const LSQUIC_DF_EXT_HTTP_PRIO* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:458:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:475:9
 else:
   let LSQUIC_DF_EXT_HTTP_PRIO* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:458:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:475:9
 when 0 is static:
   const LSQUIC_DF_MAX_UDP_PAYLOAD_SIZE_RX* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:461:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:478:9
 else:
   let LSQUIC_DF_MAX_UDP_PAYLOAD_SIZE_RX* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:461:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:478:9
 when 1 is static:
   const LSQUIC_DF_GREASE_QUIC_BIT* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:467:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:484:9
 else:
   let LSQUIC_DF_GREASE_QUIC_BIT* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:467:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:484:9
 when 1 is static:
   const LSQUIC_DF_DPLPMTUD* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:470:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:487:9
 else:
   let LSQUIC_DF_DPLPMTUD* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:470:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:487:9
 when 0 is static:
   const LSQUIC_DF_BASE_PLPMTU* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:473:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:490:9
 else:
   let LSQUIC_DF_BASE_PLPMTU* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:473:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:490:9
 when 0 is static:
   const LSQUIC_DF_MAX_PLPMTU* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:476:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:493:9
 else:
   let LSQUIC_DF_MAX_PLPMTU* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:476:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:493:9
 when 60 is static:
   const LSQUIC_DF_NOPROGRESS_TIMEOUT_SERVER* = 60
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:479:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:496:9
 else:
   let LSQUIC_DF_NOPROGRESS_TIMEOUT_SERVER* = 60
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:479:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:496:9
 when 0 is static:
   const LSQUIC_DF_NOPROGRESS_TIMEOUT_CLIENT* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:482:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:499:9
 else:
   let LSQUIC_DF_NOPROGRESS_TIMEOUT_CLIENT* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:482:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:499:9
 when 1000 is static:
   const LSQUIC_DF_MTU_PROBE_TIMER* = 1000
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:485:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:502:9
 else:
   let LSQUIC_DF_MTU_PROBE_TIMER* = 1000
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:485:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:502:9
 when 0 is static:
   const LSQUIC_DF_DELAY_ONCLOSE* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:488:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:505:9
 else:
   let LSQUIC_DF_DELAY_ONCLOSE* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:488:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:505:9
 when 0 is static:
   const LSQUIC_DF_MAX_BATCH_SIZE* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:494:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:511:9
 else:
   let LSQUIC_DF_MAX_BATCH_SIZE* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:494:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:511:9
 when 32 is static:
   const LSQUIC_DF_MAX_DELAYED_0RTT_PACKETS* = 32
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:497:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:514:9
 else:
   let LSQUIC_DF_MAX_DELAYED_0RTT_PACKETS* = 32
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:497:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:514:9
 when 1 is static:
   const LSQUIC_DF_CHECK_TP_SANITY* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:500:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:517:9
 else:
   let LSQUIC_DF_CHECK_TP_SANITY* = 1
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:500:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:517:9
 when 7 is static:
   const LSQUIC_MAX_HTTP_URGENCY* = 7
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1966:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1998:9
 else:
   let LSQUIC_MAX_HTTP_URGENCY* = 7
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1966:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1998:9
 when 3 is static:
   const LSQUIC_DEF_HTTP_URGENCY* = 3
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1967:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1999:9
 else:
   let LSQUIC_DEF_HTTP_URGENCY* = 3
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1967:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1999:9
 when 0 is static:
   const LSQUIC_DEF_HTTP_INCREMENTAL* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1968:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:2000:9
 else:
   let LSQUIC_DEF_HTTP_INCREMENTAL* = 0
-    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:1968:9
+    ## Generated based on /home/r/vacp2p/nim-lsquic/libs/lsquic/include/lsquic.h:2000:9
 proc lsquic_engine_init_settings*(
   a0: ptr struct_lsquic_engine_settings, lsquic_engine_flags: cuint
 ): void {.cdecl, importc: "lsquic_engine_init_settings".}
@@ -1066,6 +1083,10 @@ proc lsquic_stream_shutdown*(
   s: ptr lsquic_stream_t, how: cint
 ): cint {.cdecl, importc: "lsquic_stream_shutdown".}
 
+proc lsquic_stream_reset*(
+  s: ptr lsquic_stream_t, error_code: uint64
+): cint {.cdecl, importc: "lsquic_stream_reset".}
+
 proc lsquic_stream_close*(
   s: ptr lsquic_stream_t
 ): cint {.cdecl, importc: "lsquic_stream_close".}
@@ -1082,9 +1103,9 @@ proc lsquic_conn_get_full_peer_cert_chain*(
   a0: ptr lsquic_conn_t
 ): ptr struct_stack_st_X509 {.cdecl, importc: "lsquic_conn_get_full_peer_cert_chain".}
 
-proc lsquic_conn_get_full_cert_chain*(
-  a0: ptr lsquic_conn_t
-): ptr struct_stack_st_X509 {.cdecl, importc: "lsquic_conn_get_full_cert_chain".}
+proc lsquic_stream_peer_reset_code*(
+  s: ptr lsquic_stream_t
+): uint64 {.cdecl, importc: "lsquic_stream_peer_reset_code".}
 
 proc lsquic_stream_id*(
   s: ptr lsquic_stream_t
@@ -1277,7 +1298,7 @@ proc lsquic_conn_status*(
   a0: ptr lsquic_conn_t, errbuf: cstring, bufsz: csize_t
 ): enum_LSQUIC_CONN_STATUS {.cdecl, importc: "lsquic_conn_status".}
 
-var lsquic_ver2str* {.importc: "lsquic_ver2str".}: array[8'i64, cstring]
+var lsquic_ver2str* {.importc: "lsquic_ver2str".}: array[7'i64, cstring]
 proc lsquic_ssl_to_conn*(
   a0: ptr struct_ssl_st
 ): ptr lsquic_conn_t {.cdecl, importc: "lsquic_ssl_to_conn".}
@@ -1301,8 +1322,3 @@ const
   LSENG_SERVER* = (1 shl 0)
   LSENG_HTTP* = (1 shl 1)
   LSENG_HTTP_SERVER* = (LSENG_SERVER or LSENG_HTTP)
-
-# Internal API of the bundled lsquic source: public close sends FIN, not reset.
-proc lsquic_stream_maybe_reset*(
-  s: ptr lsquic_stream_t, error_code: uint64, do_close: cint
-) {.cdecl, importc: "lsquic_stream_maybe_reset".}

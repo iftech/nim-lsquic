@@ -41,7 +41,7 @@ proc onHandshakeDone(
       newException(DialError, "could not connect to server. Handshake failed")
     )
   else:
-    let x509chain = lsquic_conn_get_full_cert_chain(quicClientConn.lsquicConn)
+    let x509chain = lsquic_conn_get_full_peer_cert_chain(quicClientConn.lsquicConn)
     let certChain = x509chain.getCertChain()
     x509chain.freeCertChain()
     quicClientConn.certChain = certChain

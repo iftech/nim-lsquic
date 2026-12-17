@@ -11,8 +11,10 @@ import boringssl
 include lsquic/lsquic_ffi_types
 
 # These are emitted from the C headers, but supplied by the shared types file.
-const manualPreludeSymbols =
-  ["MAX_CID_LEN", "GQUIC_CID_LEN", "struct_lsquic_cid", "lsquic_cid_t"]
+const manualPreludeSymbols = [
+  "MAX_CID_LEN", "GQUIC_CID_LEN", "struct_lsquic_cid", "lsquic_cid_t",
+  "LSQUIC_DF_CC_ALGO",
+]
 
 # Futhark would otherwise emit opaque placeholders for aliases to these types
 # when declaration guards are disabled.
