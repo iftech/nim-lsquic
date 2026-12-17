@@ -53,7 +53,7 @@ suite "engine config":
       settings.es_noprogress_timeout == 60
       settings.es_init_max_data == 4_000_000
       settings.es_init_max_streams_bidi == 256
-      settings.es_cc_algo == Bbr.cuint
+      settings.es_cc_algo == LSQUIC_CC_BBR
       settings.es_allow_migration == 0
       settings.es_dplpmtud == 1
 

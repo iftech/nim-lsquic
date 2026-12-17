@@ -46,11 +46,11 @@ const XXH_HEADER_NAME = "-DXXH_HEADER_NAME=\"<lsquic_xxhash.h>\""
 {.compile("../libs/lsquic/src/liblsquic/ls-qpack/lsqpack.c", XXH_HEADER_NAME).}
 {.compile("../libs/lsquic/src/lshpack/lshpack.c", XXH_HEADER_NAME).}
 {.compile: "../libs/lsquic/src/liblsquic/ls-sfparser.c".}
-{.compile: "../libs/lsquic/src/liblsquic/lsquic_adaptive_cc.c".}
 {.compile: "../libs/lsquic/src/liblsquic/lsquic_alarmset.c".}
 {.compile: "../libs/lsquic/src/liblsquic/lsquic_arr.c".}
 {.compile: "../libs/lsquic/src/liblsquic/lsquic_attq.c".}
 {.compile: "../libs/lsquic/src/liblsquic/lsquic_bbr.c".}
+{.compile: "../libs/lsquic/src/liblsquic/lsquic_bbr3.c".}
 {.compile: "../libs/lsquic/src/liblsquic/lsquic_bw_sampler.c".}
 {.compile: "../libs/lsquic/src/liblsquic/lsquic_cfcw.c".}
 {.compile: "../libs/lsquic/src/liblsquic/lsquic_chsk_stream.c".}
