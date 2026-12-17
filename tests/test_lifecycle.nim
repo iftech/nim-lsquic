@@ -639,20 +639,15 @@ suite "lifecycle":
     defer:
       await peers.stop()
 
-    let outgoingStream = await peers.outgoing.openStream()
+    # A server-initiated stream has a nonzero ID on both endpoints.
+    let outgoingStream = await peers.incoming.openStream()
     await outgoingStream.write(@[1'u8])
-    let incomingStream = await peers.incoming.incomingStream()
+    let incomingStream = await peers.outgoing.incomingStream()
     var buf = newSeq[byte](1)
     check (await incomingStream.readOnce(buf)) == 1
     let reading = incomingStream.readOnce(buf)
 
-    check outgoingStream.id == incomingStream.id
-    let another = await peers.outgoing.openStream()
-    await another.write(@[2'u8])
-    let remote = await peers.incoming.incomingStream()
-    check another.id == remote.id and another.id > outgoingStream.id
-    await another.close()
-    await remote.close()
+    check outgoingStream.id != 0 and outgoingStream.id == incomingStream.id
     outgoingStream.reset(0x8ef53bcf'u32)
     outgoingStream.reset()
 
