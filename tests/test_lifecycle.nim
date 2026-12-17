@@ -660,8 +660,9 @@ suite "lifecycle":
     check incomingStream.readResetCode == Opt.some(resetCode)
     expect StreamResetError:
       await incomingStream.write(@[2'u8])
+    check incomingStream.writeResetCode == Opt.some(resetCode)
 
-  asyncTest "reset after FIN stops the remaining direction":
+  asyncTest "reset after FIN sends the application code on STOP_SENDING":
     let peers = await connectPeers()
     defer:
       await peers.stop()
@@ -675,12 +676,13 @@ suite "lifecycle":
     check (await incomingStream.readOnce(buf).wait(timeout)) == 0
 
     let writing = incomingStream.write(makeData(16 * 1024 * 1024))
-    outgoingStream.reset()
+    const resetCode = 0x8EF53BCF'u64
+    outgoingStream.reset(resetCode)
 
     expect StreamResetError:
       await writing.wait(timeout)
     check incomingStream.writeResetByPeer()
-    check incomingStream.writeResetCode == Opt.some(0x100'u64)
+    check incomingStream.writeResetCode == Opt.some(resetCode)
     check incomingStream.readResetCode.isNone
     await incomingStream.closed.wait().wait(timeout)
 

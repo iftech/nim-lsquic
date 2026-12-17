@@ -1066,6 +1066,10 @@ proc lsquic_stream_shutdown*(
   s: ptr lsquic_stream_t, how: cint
 ): cint {.cdecl, importc: "lsquic_stream_shutdown".}
 
+proc lsquic_stream_reset*(
+  s: ptr lsquic_stream_t, error_code: uint64
+): cint {.cdecl, importc: "lsquic_stream_reset".}
+
 proc lsquic_stream_close*(
   s: ptr lsquic_stream_t
 ): cint {.cdecl, importc: "lsquic_stream_close".}
@@ -1305,8 +1309,3 @@ const
   LSENG_SERVER* = (1 shl 0)
   LSENG_HTTP* = (1 shl 1)
   LSENG_HTTP_SERVER* = (LSENG_SERVER or LSENG_HTTP)
-
-# Internal API of the bundled lsquic source: public close sends FIN, not reset.
-proc lsquic_stream_maybe_reset*(
-  s: ptr lsquic_stream_t, error_code: uint64, do_close: cint
-) {.cdecl, importc: "lsquic_stream_maybe_reset".}

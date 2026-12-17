@@ -210,12 +210,16 @@ template processWhenAvailable(stream: Stream) =
   if not isNil(stream.doProcess):
     stream.doProcess(true)
 
-proc requestClose(stream: Stream): bool {.raises: [].} =
+proc requestClose(stream: Stream, resetCode = Opt.none(uint64)): bool {.raises: [].} =
   if stream.closedByEngine or stream.quicStream.isNil or stream.closeRequested:
     return true
 
   stream.closeRequested = true
-  let ret = lsquic_stream_close(stream.quicStream)
+  let ret =
+    if resetCode.isSome:
+      lsquic_stream_reset(stream.quicStream, resetCode.get())
+    else:
+      lsquic_stream_close(stream.quicStream)
   if ret != 0:
     let closeErrno = errno
     if closeErrno == EBADF:
@@ -236,27 +240,26 @@ proc closeIfDone*(stream: Stream): bool {.raises: [].} =
 
   true
 
-proc abort*(stream: Stream) =
-  ## Fails local operations and closes the native stream. The peer may receive
-  ## FIN; use `reset` to abort the sending direction instead.
+proc abortImpl(stream: Stream, resetCode: Opt[uint64]) =
   stream.closeWrite = true
   stream.markReadFailed("stream aborted")
   stream.abortPendingWrites("stream aborted")
   stream.failPendingRead(newException(StreamError, stream.readFailure))
-  discard stream.requestClose()
+  discard stream.requestClose(resetCode)
   if not stream.closed.isSet():
     stream.closed.fire()
 
+proc abort*(stream: Stream) =
+  ## Fails local operations and closes the native stream. The peer may receive
+  ## FIN; use `reset` to abort the sending direction instead.
+  stream.abortImpl(Opt.none(uint64))
+
 proc reset*(stream: Stream, code: uint64 = 0) {.raises: [].} =
-  ## Abort both directions. The code must fit in a 62-bit QUIC varint and applies
-  ## only to RESET_STREAM. Receive-only streams and streams that already sent
-  ## FIN ignore the code. LSQUIC chooses the STOP_SENDING code.
+  ## Abort open directions with a 62-bit application code. After sending FIN,
+  ## the code still reaches the peer in STOP_SENDING.
   if code >= (1'u64 shl 62):
     raiseAssert "stream reset code exceeds the QUIC varint limit"
-  if stream.canWrite and not stream.closedByEngine and not stream.quicStream.isNil and
-      not stream.closeRequested:
-    lsquic_stream_maybe_reset(stream.quicStream, code, 1)
-  stream.abort()
+  stream.abortImpl(Opt.some(code))
 
 proc close*(stream: Stream) {.async: (raises: [StreamError, CancelledError]).} =
   if stream.closeWrite or stream.closedByEngine:
