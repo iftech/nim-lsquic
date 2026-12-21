@@ -646,16 +646,23 @@ suite "lifecycle":
     check (await incomingStream.readOnce(buf)) == 1
     let reading = incomingStream.readOnce(buf)
 
-    outgoingStream.reset()
+    check outgoingStream.id == 0
+    check incomingStream.id == outgoingStream.id
+    const resetCode = (1'u64 shl 62) - 1
+    expect AssertionDefect:
+      outgoingStream.reset(resetCode + 1)
+    outgoingStream.reset(resetCode)
     outgoingStream.reset()
 
     expect StreamResetError:
       discard await reading.wait(timeout)
     check not incomingStream.isEof
+    check incomingStream.readResetCode == Opt.some(resetCode)
     expect StreamResetError:
       await incomingStream.write(@[2'u8])
+    check incomingStream.writeResetCode == Opt.some(resetCode)
 
-  asyncTest "reset after FIN stops the remaining direction":
+  asyncTest "reset after FIN sends the application code on STOP_SENDING":
     let peers = await connectPeers()
     defer:
       await peers.stop()
@@ -669,11 +676,14 @@ suite "lifecycle":
     check (await incomingStream.readOnce(buf).wait(timeout)) == 0
 
     let writing = incomingStream.write(makeData(16 * 1024 * 1024))
-    outgoingStream.reset()
+    const resetCode = 0x8EF53BCF'u64
+    outgoingStream.reset(resetCode)
 
     expect StreamResetError:
       await writing.wait(timeout)
     check incomingStream.writeResetByPeer()
+    check incomingStream.writeResetCode == Opt.some(resetCode)
+    check incomingStream.readResetCode.isNone
     await incomingStream.closed.wait().wait(timeout)
 
   asyncTest "abort closes peer reads and resets peer writes":

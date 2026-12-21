@@ -26,6 +26,15 @@ proc onReset*(
 
   let streamCtx = cast[Stream](ctx)
 
+  if not stream.isNil:
+    # LSQUIC reports a code for one direction per IETF QUIC callback.
+    case sHow
+    of ResetRead:
+      streamCtx.readResetCode = Opt.some(lsquic_stream_peer_reset_code(stream))
+    of ResetWrite:
+      streamCtx.writeResetCode = Opt.some(lsquic_stream_peer_reset_code(stream))
+    of ResetReadWrite:
+      discard
   streamCtx.markResetByPeer(sHow)
 
   if streamCtx.readResetByPeer():

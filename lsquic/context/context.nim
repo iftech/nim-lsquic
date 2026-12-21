@@ -492,4 +492,5 @@ proc onNewStream*(
       discard lsquic_stream_wantwrite(stream, 0)
       s
 
+  streamCtx.id = stream_id
   return cast[ptr lsquic_stream_ctx_t](streamCtx)

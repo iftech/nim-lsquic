@@ -25,7 +25,7 @@ proc onNewConn(
   var remote: ptr SockAddr
   discard lsquic_conn_get_sockaddr(conn, addr local, addr remote)
 
-  let x509chain = lsquic_conn_get_full_cert_chain(conn)
+  let x509chain = lsquic_conn_get_full_peer_cert_chain(conn)
   let certChain = x509chain.getCertChain()
   x509chain.freeCertChain()
 
