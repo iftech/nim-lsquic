@@ -131,6 +131,7 @@ The snippet expects `cert.pem` and `key.pem` in PEM format and embeds them at co
 - Call `initializeLsquic()` before creating clients or servers.
 - `cleanupLsquic()` is idempotent and can be safely called during shutdown.
 - Server-side `TLSConfig` must include both a certificate and a private key.
+- `TLSConfig.groups` restricts the TLS key-exchange groups, most preferred first, for example `@[GroupX25519MLKEM768]` to refuse a classical-only handshake. Leave it empty for BoringSSL's default, which prefers X25519MLKEM768 and also accepts X25519.
 - Client and server ALPN values must match or the handshake will fail.
 - `Stream.close()` shuts down the stream's write side gracefully.
   `Connection.close()` can reset open bidirectional streams;
