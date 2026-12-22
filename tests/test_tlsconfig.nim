@@ -143,10 +143,14 @@ suite "tls config":
     check TLSConfig.new().groups.len == 0
 
   test "supported groups are kept in order":
-    let cfg = TLSConfig.new(groups = @[GroupX25519MLKEM768, GroupX25519])
+    let cfg = TLSConfig.new(groups = @[TLSGroupX25519MLKEM768, TLSGroupX25519])
 
-    check cfg.groups == @[GroupX25519MLKEM768, GroupX25519]
+    check cfg.groups == @[TLSGroupX25519MLKEM768, TLSGroupX25519]
 
   test "an unknown group is rejected":
     expect QuicConfigError:
-      discard TLSConfig.new(groups = @[0xffff'u16])
+      discard TLSConfig.new(groups = @[TLSGroup(0xffff)])
+
+  test "a duplicate group is rejected":
+    expect QuicConfigError:
+      discard TLSConfig.new(groups = @[TLSGroupX25519, TLSGroupX25519])

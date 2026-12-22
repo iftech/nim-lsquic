@@ -12,7 +12,7 @@ requires "stew >= 0.4.0"
 requires "chronos >= 4.0.4"
 requires "unittest2"
 requires "chronicles >= 0.11.0"
-requires "https://github.com/vacp2p/nim-boringssl >= 0.0.11"
+requires "https://github.com/vacp2p/nim-boringssl >= 0.0.17"
 
 import std/[os, strutils, sequtils]
 

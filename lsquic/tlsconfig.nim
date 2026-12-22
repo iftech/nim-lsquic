@@ -1,43 +1,54 @@
 # SPDX-License-Identifier: Apache-2.0 OR MIT
-# Copyright (c) Status Research & Development GmbH 
+# Copyright (c) Status Research & Development GmbH
 
 import std/sets
 import boringssl
 import results
 import ./[errors, certificateverifier, lsquic_ffi]
 
+type TLSGroup* = distinct uint16
+  ## A TLS key-exchange group, by its IANA "TLS Supported Groups" identifier.
+
+proc `==`*(a, b: TLSGroup): bool {.borrow.}
+proc `$`*(group: TLSGroup): string {.borrow.}
+
 const
-  # IANA "TLS Supported Groups" identifiers.
-  GroupX25519* = 29'u16
-  GroupX25519MLKEM768* = 0x11ec'u16
+  TLSGroupX25519* = TLSGroup(29)
+  TLSGroupX25519MLKEM768* = TLSGroup(0x11ec)
 
 type TLSConfig* = ref object
   certVerifier*: Opt[CertificateVerifier]
   certificate*: seq[byte]
   key*: seq[byte]
   alpnWire*: string
-  groups*: seq[uint16]
-    ## TLS key-exchange groups to offer and accept, most preferred first, as
-    ## IANA "TLS Supported Groups" identifiers. Empty keeps BoringSSL's
-    ## default list, which prefers X25519MLKEM768 and also accepts X25519.
+  groups*: seq[TLSGroup]
+    ## TLS key-exchange groups to offer and accept, most preferred first.
+    ## Empty keeps BoringSSL's default list, which prefers X25519MLKEM768 and
+    ## also accepts X25519, P-256 and P-384.
 
-proc setGroups*(sslCtx: ptr SSL_CTX, groups: openArray[uint16]): bool {.raises: [].} =
+proc setGroups*(sslCtx: ptr SSL_CTX, groups: openArray[TLSGroup]): bool {.raises: [].} =
   ## Empty leaves the context unchanged; false means BoringSSL rejected the list.
   groups.len == 0 or
-    SSL_CTX_set1_group_ids(sslCtx, unsafeAddr groups[0], csize_t(groups.len)) == 1
+    SSL_CTX_set1_group_ids(
+      sslCtx, cast[ptr uint16](addr groups[0]), csize_t(groups.len)
+    ) == 1
 
-proc validateGroups(groups: openArray[uint16]) {.raises: [QuicConfigError].} =
+proc validateGroups(groups: openArray[TLSGroup]) {.raises: [QuicConfigError].} =
   ## Validate against BoringSSL supported groups
   if groups.len == 0:
     return
   let probe = SSL_CTX_new(TLS_server_method())
   if probe.isNil:
     raise newException(QuicConfigError, "could not validate TLS key exchange groups")
-  let accepted = probe.setGroups(groups)
-  SSL_CTX_free(probe)
-  if not accepted:
-    ERR_clear_error()
-    raise newException(QuicConfigError, "unsupported TLS key exchange group")
+  defer:
+    SSL_CTX_free(probe)
+  for i, group in groups:
+    if group in groups.toOpenArray(0, i - 1):
+      raise newException(QuicConfigError, "duplicate TLS key exchange group " & $group)
+    if not probe.setGroups([group]):
+      ERR_clear_error()
+      raise
+        newException(QuicConfigError, "unsupported TLS key exchange group " & $group)
 
 proc new*(
     T: typedesc[TLSConfig],
@@ -45,7 +56,7 @@ proc new*(
     key: seq[byte] = @[],
     alpn: seq[string] = @[],
     certVerifier: Opt[CertificateVerifier] = Opt.none(CertificateVerifier),
-    groups: seq[uint16] = @[],
+    groups: seq[TLSGroup] = @[],
 ): T =
   # In a config, certificate and keys are optional, but if using them, both must
   # be specified at the same time

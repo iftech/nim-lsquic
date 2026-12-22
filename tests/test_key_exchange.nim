@@ -11,7 +11,7 @@ initializeLsquic(true, true)
 
 const dialTimeout = 5.seconds
 
-proc tlsConfig(groups: seq[uint16]): TLSConfig {.raises: [QuicConfigError].} =
+proc tlsConfig(groups: seq[TLSGroup]): TLSConfig {.raises: [QuicConfigError].} =
   TLSConfig.new(
     testCertificate(),
     testPrivateKey(),
@@ -21,7 +21,7 @@ proc tlsConfig(groups: seq[uint16]): TLSConfig {.raises: [QuicConfigError].} =
   )
 
 proc connects(
-    clientGroups: seq[uint16], serverGroups: seq[uint16]
+    clientGroups: seq[TLSGroup], serverGroups: seq[TLSGroup]
 ): Future[bool] {.async.} =
   ## Whether a client and a server restricted to these key-exchange groups
   ## complete a handshake. An empty list is BoringSSL's default.
@@ -52,19 +52,19 @@ suite "key exchange groups":
     check await connects(@[], @[])
 
   asyncTest "two hybrid-only peers connect":
-    check await connects(@[GroupX25519MLKEM768], @[GroupX25519MLKEM768])
+    check await connects(@[TLSGroupX25519MLKEM768], @[TLSGroupX25519MLKEM768])
 
   asyncTest "two classical-only peers connect":
-    check await connects(@[GroupX25519], @[GroupX25519])
+    check await connects(@[TLSGroupX25519], @[TLSGroupX25519])
 
   asyncTest "a default client connects to a hybrid-only server":
-    check await connects(@[], @[GroupX25519MLKEM768])
+    check await connects(@[], @[TLSGroupX25519MLKEM768])
 
   asyncTest "a hybrid-only client connects to a default server":
-    check await connects(@[GroupX25519MLKEM768], @[])
+    check await connects(@[TLSGroupX25519MLKEM768], @[])
 
   asyncTest "a hybrid-only server refuses a classical-only client":
-    check not await connects(@[GroupX25519], @[GroupX25519MLKEM768])
+    check not await connects(@[TLSGroupX25519], @[TLSGroupX25519MLKEM768])
 
   asyncTest "a hybrid-only client refuses a classical-only server":
-    check not await connects(@[GroupX25519MLKEM768], @[GroupX25519])
+    check not await connects(@[TLSGroupX25519MLKEM768], @[TLSGroupX25519])
