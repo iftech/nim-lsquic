@@ -40,6 +40,15 @@ jobs:
             memory_management: orc
         include:
           - platform:
+              os: linux-lto
+              cpu: amd64
+            nim:
+              ref: v2.2.14
+              memory_management: orc
+            builder: ubuntu-22.04
+            shell: bash
+            lto: true
+          - platform:
               os: linux
             builder: ubuntu-22.04
             shell: bash
@@ -141,6 +150,10 @@ jobs:
           gcc --version
 
           export NIMFLAGS="${NIMFLAGS} --mm:${{ matrix.nim.memory_management }}"
+
+          if [[ '${{ matrix.lto }}' == 'true' ]]; then
+            export NIMFLAGS="${NIMFLAGS} --passC:-flto --passL:-flto"
+          fi
 
           if [[ '${{ runner.os }}' == 'Windows' ]]; then
             export NIMFLAGS="${NIMFLAGS} --cc:clang"
